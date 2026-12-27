@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Library "build": type-check the shard and every spec file for each
+  # desktop target. --no-codegen needs no cross toolchain, only the
+  # target-specific stdlib bindings (flags like :windows / :darwin).
+  compile:
+    name: Compile ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - x86_64-linux-gnu
+          - aarch64-linux-gnu
+          - x86_64-apple-darwin
+          - aarch64-apple-darwin
+          - x86_64-pc-windows-msvc
+          - aarch64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v7
+      - uses: crystal-lang/install-crystal@v1
+      - run: shards install
+      - name: Type-check shard and specs
+        run: |
+          set -e
+          crystal build --no-codegen --target "${{ matrix.target }}" src/sidekiq_dags_cr.cr
+          for spec in spec/*_spec.cr; do
+            crystal build --no-codegen --target "${{ matrix.target }}" "$spec"
+          done
+
+  # Full spec suite natively on the three desktop OSes (oracle 59/59 +
+  # dsl/visualizer 43/43 = 104/104). The dags specs talk to a local Redis
+  # on 127.0.0.1:6379 (DB 15 is flushed by the suite) and skip without
+  # one, so every OS gets a real Redis: preinstalled redis-server on the
+  # Linux image, brew on macOS, Memurai (Redis-compatible) via Chocolatey
+  # on Windows — service containers are Linux-only, hence no `services:`.
+  spec:
+    name: Spec on ${{ matrix.os }} (crystal ${{ matrix.crystal }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, crystal: latest }
+          - { os: ubuntu-latest, crystal: "1.21" } # minimum from shard.yml
+          - { os: macos-latest, crystal: latest }
+          - { os: windows-latest, crystal: latest }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: ${{ matrix.crystal }}
+      - run: shards install
+
+      # redis-server is preinstalled on ubuntu-latest images, stopped.
+      - name: Start Redis (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo systemctl start redis-server
+          redis-cli ping
+
+      - name: Start Redis (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install redis
+          brew services start redis
+          for i in {1..30}; do redis-cli ping >/dev/null 2>&1 && break; sleep 2; done
+          redis-cli ping
+
+      # Memurai (Redis-compatible for Windows) installs with the service
+      # auto-started on 127.0.0.1:6379.
+      - name: Start Redis (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install memurai-devel --yes --no-progress
+          $ready = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            $null = & "C:\Program Files\Memurai\memurai-cli.exe" ping 2>$null
+            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            Start-Sleep -Seconds 2
+          }
+          if (-not $ready) { throw "Redis (Memurai) did not come up" }
+
+      - run: crystal spec

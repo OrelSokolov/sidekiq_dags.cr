@@ -1,4 +1,4 @@
-# sidekiq_dags.cr
+# sidekiq_dags.cr [![CI](https://github.com/OrelSokolov/sidekiq_dags.cr/actions/workflows/ci.yml/badge.svg)](https://github.com/OrelSokolov/sidekiq_dags.cr/actions/workflows/ci.yml)
 
 A 1:1 Crystal port of the **sidekiq-dags** gem (OrelSokolov,
 `Sidekiq::Batch::VERSION` 0.7.2 — a fork of sidekiq-batch plus a DAG
@@ -100,3 +100,16 @@ Oracle (the gem is vendored whole in `oracle/vendor/sidekiq-dags/`):
 
 Both sides run the same cases without edits; ids/values match
 (normalization: `Sidekiq::`/`Kiq::` class prefixes stripped).
+
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`), two jobs:
+
+- **compile** — type-check of the shard entry (`crystal build
+  --no-codegen --target …`) and every spec file for six desktop
+  targets: x86_64/aarch64 × linux-gnu, apple-darwin, windows-msvc.
+- **spec** — full suite natively on Linux (crystal `latest` + `1.21`,
+  the minimum from `shard.yml`), macOS and Windows, each against a
+  local Redis on `127.0.0.1:6379` (preinstalled `redis-server` on the
+  Linux image, brew on macOS, Memurai via Chocolatey on Windows), so
+  the dags oracle 59/59 really runs everywhere instead of skipping.
