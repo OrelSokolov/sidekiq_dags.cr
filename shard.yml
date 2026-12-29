@@ -14,5 +14,18 @@ dependencies:
   kiq_cr:
     github: OrelSokolov/kiq.cr
     version: ~> 0.1.0
-  # active_support_cr / active_job_cr / redis приходят транзитивно
+  # Пин Redis: в 0.17.0 сигнатура `limit : {String | Int, String | Int}?`
+  # не компилируется на Crystal >= 1.21 ("can't use Int in unions yet").
+  redis:
+    github: jgaskins/redis
+    version: ~> 0.16.0
+  # active_support_cr / active_job_cr приходят транзитивно
   # через kiq_cr.
+
+development_dependencies:
+  # Инлайн-Redis для dags-спек: если на 127.0.0.1:6379 никого нет
+  # (CI-раннер, машина без Redis), dags_oracle_spec поднимает
+  # in-process сервер inline_redis вместо пропуска спеков.
+  inline_redis:
+    github: OrelSokolov/inline_redis
+    version: ~> 0.1.0

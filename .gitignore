@@ -2,3 +2,4 @@
 /.shards/
 /tmp/
 *.dwarf
+/sidekiq_dags_cr

@@ -106,6 +106,6 @@ FinalStatusSnapshot/Callback/middleware/coordination-middleware —
 ## Запуск
 
 ```sh
-shards install          # требует Redis для dags-спек (DB 15, флашится)
-crystal spec            # 104/104 (dags-спеки пропустятся без Redis)
+shards install          # dags-спеки: настоящий Redis на 6379, если есть
+crystal spec            # 104/104 (иначе — in-process фолбэк inline_redis)
 ```

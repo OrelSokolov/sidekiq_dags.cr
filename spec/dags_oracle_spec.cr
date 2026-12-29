@@ -1,10 +1,12 @@
 # sidekiq_dags_cr dags oracle mirror: reproduces oracle/expected_dags.yml
 # (captured from the real sidekiq-dags gem via oracle/dags_cases.rb) 1:1 —
-# same case IDs, same expectations, no edits on either side. Requires local
-# Redis (DB 15 is flushed); skipped otherwise.
+# same case IDs, same expectations, no edits on either side. Uses a real
+# Redis on 127.0.0.1:6379 (DB 15 is flushed); without one it falls back to
+# an in-process inline_redis server and skips only if even that fails.
 
 require "spec"
 require "../src/sidekiq_dags_cr"
+require "inline_redis"
 
 DAGS_EXPECTED = begin
   hash = {} of String => String
@@ -23,8 +25,21 @@ def dags_case(id, result)
   end
 end
 
-DAGS_REDIS_OK = begin
+DAGS_INLINE_REDIS = begin
   ::Redis::Client.new(URI.parse("dags_redis://127.0.0.1:6379/15")).ping
+  nil
+rescue ex
+  InlineRedis::Server.new("127.0.0.1").start
+end
+
+DAGS_REDIS_URL = if inline = DAGS_INLINE_REDIS
+  inline.url
+else
+  "dags_redis://127.0.0.1:6379/15"
+end
+
+DAGS_REDIS_OK = begin
+  ::Redis::Client.new(URI.parse(DAGS_REDIS_URL)).ping
   true
 rescue ex
   false
@@ -38,7 +53,7 @@ DAGS_LOG = [] of String
 
 DAGS_CFG = begin
   cfg = Kiq.default_configuration
-  cfg.redis = "dags_redis://127.0.0.1:6379/15"
+  cfg.redis = DAGS_REDIS_URL
   cfg.concurrency = 1
   cfg.timeout = 2
   cfg.poll_interval_average = 0.2

@@ -44,11 +44,10 @@ jobs:
           done
 
   # Full spec suite natively on the three desktop OSes (oracle 59/59 +
-  # dsl/visualizer 43/43 = 104/104). The dags specs talk to a local Redis
-  # on 127.0.0.1:6379 (DB 15 is flushed by the suite) and skip without
-  # one, so every OS gets a real Redis: preinstalled redis-server on the
-  # Linux image, brew on macOS, Memurai (Redis-compatible) via Chocolatey
-  # on Windows — service containers are Linux-only, hence no `services:`.
+  # dsl/visualizer 43/43 = 104/104). The dags specs use a real Redis on
+  # 127.0.0.1:6379 when one is listening; without one they start an
+  # in-process inline_redis server (github.com/OrelSokolov/inline_redis,
+  # development dependency) — no Redis install/start steps anywhere.
   spec:
     name: Spec on ${{ matrix.os }} (crystal ${{ matrix.crystal }})
     runs-on: ${{ matrix.os }}
@@ -67,35 +66,4 @@ jobs:
         with:
           crystal: ${{ matrix.crystal }}
       - run: shards install
-
-      # redis-server is preinstalled on ubuntu-latest images, stopped.
-      - name: Start Redis (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo systemctl start redis-server
-          redis-cli ping
-
-      - name: Start Redis (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          brew install redis
-          brew services start redis
-          for i in {1..30}; do redis-cli ping >/dev/null 2>&1 && break; sleep 2; done
-          redis-cli ping
-
-      # Memurai (Redis-compatible for Windows) installs with the service
-      # auto-started on 127.0.0.1:6379.
-      - name: Start Redis (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          choco install memurai-devel --yes --no-progress
-          $ready = $false
-          for ($i = 0; $i -lt 30; $i++) {
-            $null = & "C:\Program Files\Memurai\memurai-cli.exe" ping 2>$null
-            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-            Start-Sleep -Seconds 2
-          }
-          if (-not $ready) { throw "Redis (Memurai) did not come up" }
-
       - run: crystal spec

@@ -83,8 +83,8 @@ redis, pg, db).
 ## Testing
 
 ```sh
-shards install   # Redis required for dags specs (DB 15, gets flushed)
-crystal spec     # 104/104 (dags specs skip without Redis)
+shards install   # dags specs: real Redis on 6379 (DB 15, flushed) if present
+crystal spec     # 104/104 (else in-process inline_redis fallback)
 ```
 
 Oracle (the gem is vendored whole in `oracle/vendor/sidekiq-dags/`):
@@ -109,7 +109,8 @@ GitHub Actions (`.github/workflows/ci.yml`), two jobs:
   --no-codegen --target …`) and every spec file for six desktop
   targets: x86_64/aarch64 × linux-gnu, apple-darwin, windows-msvc.
 - **spec** — full suite natively on Linux (crystal `latest` + `1.21`,
-  the minimum from `shard.yml`), macOS and Windows, each against a
-  local Redis on `127.0.0.1:6379` (preinstalled `redis-server` on the
-  Linux image, brew on macOS, Memurai via Chocolatey on Windows), so
+  the minimum from `shard.yml`), macOS and Windows. No Redis service is
+  installed anywhere: when nothing listens on `127.0.0.1:6379`, the
+  dags specs start an in-process inline_redis server
+  (`github.com/OrelSokolov/inline_redis`, development dependency), so
   the dags oracle 59/59 really runs everywhere instead of skipping.

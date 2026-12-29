@@ -1,25 +1,34 @@
 version: 2.0
 shards:
   active_job_cr:
-    path: ../active_job.cr
-    version: 0.1.0
+    git: https://github.com/orelsokolov/active_job.cr.git
+    version: 0.1.1
 
   active_support_cr:
-    path: ../active_support.cr
+    git: https://github.com/orelsokolov/active_support.cr.git
+    version: 0.1.16
+
+  attr_reader_cr:
+    git: https://github.com/orelsokolov/attr_reader.cr.git
     version: 0.1.0
 
   db:
     git: https://github.com/crystal-lang/crystal-db.git
-    version: 0.14.0
+    version: 0.15.0
+
+  inline_redis:
+    git: https://github.com/orelsokolov/inline_redis.git
+    version: 0.1.1
 
   kiq_cr:
-    path: ../../rails.cr/kiq.cr
-    version: 0.1.0
+    git: https://github.com/orelsokolov/kiq.cr.git
+    version: 0.1.1
 
   pg:
     git: https://github.com/will/crystal-pg.git
-    version: 0.30.0
+    version: 0.32.0
 
   redis:
     git: https://github.com/jgaskins/redis.git
     version: 0.16.0
+
